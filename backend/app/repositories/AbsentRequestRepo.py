@@ -1,4 +1,3 @@
-import logging
 import re
 from datetime import date
 import html
@@ -17,8 +16,6 @@ from backend.app.utils.Gmail import gmail
 from backend.app.core.config import settings
 from backend.app.schemas.User import UserInfo
 from backend.app.schemas.Email import EmailSchema
-
-logger = logging.getLogger(__name__)
 
 
 class AbsentRequestRepo:
@@ -140,13 +137,13 @@ class AbsentRequestRepo:
                 if not email:
                     continue
 
-                logger.info(f"Processing email: message_id={email.message_id}, subject={email.subject}, from={email.from_email}")
+                print(f"[PROCESS] Processing email: message_id={email.message_id}, subject={email.subject}, from={email.from_email}")
 
                 if not (
                     settings.manager_email in email.from_email
                     or settings.manager_email == email.from_email
                 ):
-                    logger.debug(f"Email not from manager: {email.from_email}")
+                    print(f"[PROCESS] Email not from manager: {email.from_email}")
                     continue
 
                 subject = email.subject
@@ -154,17 +151,17 @@ class AbsentRequestRepo:
                 try:
                     request_id = uuid.UUID(subject)
                 except ValueError:
-                    logger.debug(f"Subject is not a valid UUID: {subject}")
+                    print(f"[PROCESS] Subject is not a valid UUID: {subject}")
                     continue
 
                 request = self.get_absent_request_by_id(str(request_id))
                 if not request:
-                    logger.warning(f"Request not found for ID: {request_id}")
+                    print(f"[PROCESS] Request not found for ID: {request_id}")
                     continue
 
                 # Parse body for status and security code BEFORE marking as read
                 body = email.body or ""
-                logger.debug(f"Email body (first 500 chars): {body[:500]}")
+                print(f"[PROCESS] Email body (first 500 chars): {body[:500]}")
 
                 # Use regex to find APPROVED/REJECTED + 6-char hex code anywhere in body
                 # Handles HTML, newlines, signatures, quoted text
@@ -172,28 +169,30 @@ class AbsentRequestRepo:
                 match = pattern.search(body)
                 
                 if not match:
-                    logger.warning(f"No valid status/code found in email {email.message_id}. Body preview: {body[:200]}")
+                    print(f"[PROCESS] No valid status/code found in email {email.message_id}. Body preview: {body[:200]}")
                     continue
 
                 status, security_code = match.group(1).upper(), match.group(2).upper()
-                logger.info(f"Parsed status={status}, security_code={security_code}")
+                print(f"[PROCESS] Parsed status={status}, security_code={security_code}")
 
                 if security_code != request.security_code:
-                    logger.warning(f"Invalid security code for request {request_id}: expected={request.security_code}, got={security_code}")
+                    print(f"[PROCESS] Invalid security code for request {request_id}: expected={request.security_code}, got={security_code}")
                     continue
 
                 if request.status != AbsentStatus.PENDING:
-                    logger.info(f"Request {request_id} already processed (status={request.status})")
+                    print(f"[PROCESS] Request {request_id} already processed (status={request.status})")
                     continue
 
                 # Only mark as read AFTER successful parsing
                 gmail.mark_as_read(email.message_id)
 
                 self.update_absent_request_status(request.id, status, email.message_id)
-                logger.info(f"Successfully updated request {request_id} to {status}")
+                print(f"[PROCESS] Successfully updated request {request_id} to {status}")
 
             except Exception as e:
-                logger.error(f"Error processing email {email.message_id}: {e}", exc_info=True)
+                print(f"[PROCESS] Error processing email {email.message_id}: {e}")
+                import traceback
+                traceback.print_exc()
                 continue
 
     def update_absent_request_status(

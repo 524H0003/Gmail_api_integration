@@ -1,4 +1,3 @@
-import logging
 from base64 import b64decode
 from json import JSONDecodeError, loads
 
@@ -14,8 +13,6 @@ from backend.app.schemas.Email import EmailSchema
 
 router = APIRouter(prefix="/webhooks")
 
-logger = logging.getLogger(__name__)
-
 
 def process_emails_background(history_id: str):
     try:
@@ -23,26 +20,28 @@ def process_emails_background(history_id: str):
             history_id_db = GmailHistoryRepo(session)
             stored_history_id = history_id_db.get()
 
-            logger.info(f"Processing webhook history_id={history_id}, stored_history_id={stored_history_id}")
+            print(f"[WEBHOOK] Processing webhook history_id={history_id}, stored_history_id={stored_history_id}")
 
             emails = gmail.receive_emails_by_history_id(stored_history_id, webhook_history_id=history_id)
 
             if emails:
-                logger.info(f"Found {len(emails)} new emails")
+                print(f"[WEBHOOK] Found {len(emails)} new emails")
                 history_id_db.create(history_id)
                 repo = AbsentRequestRepo(session)
                 repo.processing_emails(emails)
             else:
-                logger.info("No new emails found")
+                print("[WEBHOOK] No new emails found")
                 # Still update history_id to avoid re-processing
                 history_id_db.create(history_id)
 
     except HistoryIdExpiredError as e:
-        logger.warning(f"HistoryId expired for history_id={history_id}, stored={e.history_id}. Need full sync.")
+        print(f"[WEBHOOK] HistoryId expired for history_id={history_id}, stored={e.history_id}. Need full sync.")
         # Could trigger a full sync here if needed
         # For now, just log and don't update history_id so it retries next time
     except Exception as e:
-        logger.error(f"Background task failed for history_id={history_id}: {e}", exc_info=True)
+        print(f"[WEBHOOK] Background task failed for history_id={history_id}: {e}")
+        import traceback
+        traceback.print_exc()
         # Don't re-raise to avoid infinite retries from FastAPI background tasks
 
 

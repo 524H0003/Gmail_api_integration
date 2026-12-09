@@ -1,5 +1,4 @@
 import base64
-import logging
 from email.message import EmailMessage
 import threading
 from typing import List, Dict, Any, Optional
@@ -11,8 +10,6 @@ from backend.app.core.config import settings
 from backend.app.schemas.Google import EmailWatchResponse
 from backend.app.schemas.Email import EmailSchema
 from email.utils import parsedate_to_datetime
-
-logger = logging.getLogger(__name__)
 
 
 class HistoryIdExpiredError(Exception):
@@ -169,10 +166,10 @@ class Gmail:
 
         except HttpError as error:
             if error.resp.status in (400, 404):
-                logger.warning(f"startHistoryId {start_history_id} is invalid or expired.")
+                print(f"[GMAIL] startHistoryId {start_history_id} is invalid or expired.")
                 raise HistoryIdExpiredError(start_history_id) from error
             else:
-                logger.error(f"Error receiving emails: {error}")
+                print(f"[GMAIL] Error receiving emails: {error}")
                 raise
 
     def _get_email_details(self, message_id: str) -> EmailSchema:
@@ -205,9 +202,9 @@ class Gmail:
         except HttpError as error:
             if error.resp.status == 404:
                 # Message was deleted/trashed before we could fetch it - skip silently
-                logger.debug(f"Message {message_id} not found (already deleted/trashed)")
+                print(f"[GMAIL] Message {message_id} not found (already deleted/trashed)")
                 return None
-            logger.error(f"Error getting email details for {message_id}: {error}")
+            print(f"[GMAIL] Error getting email details for {message_id}: {error}")
             return None
 
     def _get_email_body(self, payload: Dict[str, Any]) -> str:
