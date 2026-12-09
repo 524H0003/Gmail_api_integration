@@ -1,4 +1,5 @@
 import base64
+import logging
 from email.message import EmailMessage
 import threading
 from typing import List, Dict, Any, Optional
@@ -10,6 +11,15 @@ from backend.app.core.config import settings
 from backend.app.schemas.Google import EmailWatchResponse
 from backend.app.schemas.Email import EmailSchema
 from email.utils import parsedate_to_datetime
+
+logger = logging.getLogger(__name__)
+
+
+class HistoryIdExpiredError(Exception):
+    """Raised when Gmail historyId is invalid or expired (400/404)."""
+    def __init__(self, history_id: str):
+        self.history_id = history_id
+        super().__init__(f"HistoryId {history_id} is invalid or expired")
 
 
 class Gmail:
@@ -105,24 +115,33 @@ class Gmail:
         )
 
     def receive_emails_by_history_id(
-        self, start_history_id: Optional[str] = None
+        self, start_history_id: Optional[str] = None, webhook_history_id: Optional[str] = None
     ) -> List[EmailSchema]:
         service = self._get_service()
 
         if not start_history_id:
-            emails = self.receive_emails(10)
+            # If DB is empty but we have webhook_history_id, use it
+            if webhook_history_id:
+                start_history_id = webhook_history_id
+                logger.info(f"No stored history_id, using webhook_history_id={webhook_history_id}")
+            else:
+                emails = self.receive_emails(10)
 
-            start_history_id = (
-                service.users()
-                .messages()
-                .get(
-                    userId="me",
-                    id=emails[-1].message_id,
-                    format="minimal",
+                if not emails:
+                    logger.warning("No emails found to determine start history_id")
+                    return []
+
+                start_history_id = (
+                    service.users()
+                    .messages()
+                    .get(
+                        userId="me",
+                        id=emails[-1].message_id,
+                        format="minimal",
+                    )
+                    .execute()
+                    .get("historyId")
                 )
-                .execute()
-                .get("historyId")
-            )
 
         try:
             history_response = (
@@ -150,10 +169,11 @@ class Gmail:
 
         except HttpError as error:
             if error.resp.status in (400, 404):
-                print(f"startHistoryId {start_history_id} is invalid or expired.")
+                logger.warning(f"startHistoryId {start_history_id} is invalid or expired.")
+                raise HistoryIdExpiredError(start_history_id) from error
             else:
-                print(f"Error receiving emails: {error}")
-            return []
+                logger.error(f"Error receiving emails: {error}")
+                raise
 
     def _get_email_details(self, message_id: str) -> EmailSchema:
         service = self._get_service()
