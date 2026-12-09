@@ -120,12 +120,12 @@ class Gmail:
             # If DB is empty but we have webhook_history_id, use it
             if webhook_history_id:
                 start_history_id = webhook_history_id
-                logger.info(f"No stored history_id, using webhook_history_id={webhook_history_id}")
+                print(f"No stored history_id, using webhook_history_id={webhook_history_id}")
             else:
                 emails = self.receive_emails(10)
 
                 if not emails:
-                    logger.warning("No emails found to determine start history_id")
+                    print("No emails found to determine start history_id")
                     return []
 
                 start_history_id = (
