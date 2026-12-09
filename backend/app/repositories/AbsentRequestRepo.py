@@ -1,3 +1,5 @@
+import logging
+import re
 from datetime import date
 import html
 from pathlib import Path
@@ -15,6 +17,8 @@ from backend.app.utils.Gmail import gmail
 from backend.app.core.config import settings
 from backend.app.schemas.User import UserInfo
 from backend.app.schemas.Email import EmailSchema
+
+logger = logging.getLogger(__name__)
 
 
 class AbsentRequestRepo:
@@ -136,43 +140,60 @@ class AbsentRequestRepo:
                 if not email:
                     continue
 
+                logger.info(f"Processing email: message_id={email.message_id}, subject={email.subject}, from={email.from_email}")
+
                 if not (
                     settings.manager_email in email.from_email
                     or settings.manager_email == email.from_email
                 ):
+                    logger.debug(f"Email not from manager: {email.from_email}")
                     continue
 
                 subject = email.subject
 
                 try:
-                    uuid.UUID(subject)
+                    request_id = uuid.UUID(subject)
                 except ValueError:
+                    logger.debug(f"Subject is not a valid UUID: {subject}")
                     continue
 
-                request = self.get_absent_request_by_id(subject)
+                request = self.get_absent_request_by_id(str(request_id))
                 if not request:
+                    logger.warning(f"Request not found for ID: {request_id}")
                     continue
 
-                gmail.mark_as_read(email.message_id)
+                # Parse body for status and security code BEFORE marking as read
+                body = email.body or ""
+                logger.debug(f"Email body (first 500 chars): {body[:500]}")
 
-                body = email.body.strip()
-                parts = body.split()
-                if len(parts) < 2:
+                # Use regex to find APPROVED/REJECTED + 6-char hex code anywhere in body
+                # Handles HTML, newlines, signatures, quoted text
+                pattern = re.compile(r'\b(APPROVED|REJECTED)\s+([A-F0-9]{6})\b', re.IGNORECASE)
+                match = pattern.search(body)
+                
+                if not match:
+                    logger.warning(f"No valid status/code found in email {email.message_id}. Body preview: {body[:200]}")
                     continue
 
-                status, security_code = parts[0], parts[1]
+                status, security_code = match.group(1).upper(), match.group(2).upper()
+                logger.info(f"Parsed status={status}, security_code={security_code}")
 
                 if security_code != request.security_code:
-                    print(f"Invalid security code: {subject}")
+                    logger.warning(f"Invalid security code for request {request_id}: expected={request.security_code}, got={security_code}")
                     continue
 
                 if request.status != AbsentStatus.PENDING:
+                    logger.info(f"Request {request_id} already processed (status={request.status})")
                     continue
 
+                # Only mark as read AFTER successful parsing
+                gmail.mark_as_read(email.message_id)
+
                 self.update_absent_request_status(request.id, status, email.message_id)
+                logger.info(f"Successfully updated request {request_id} to {status}")
 
             except Exception as e:
-                print(f"Error processing email: {e}")
+                logger.error(f"Error processing email {email.message_id}: {e}", exc_info=True)
                 continue
 
     def update_absent_request_status(

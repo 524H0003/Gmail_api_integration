@@ -203,7 +203,11 @@ class Gmail:
                 date=date,
             )
         except HttpError as error:
-            print(f"Error getting email details: {error}")
+            if error.resp.status == 404:
+                # Message was deleted/trashed before we could fetch it - skip silently
+                logger.debug(f"Message {message_id} not found (already deleted/trashed)")
+                return None
+            logger.error(f"Error getting email details for {message_id}: {error}")
             return None
 
     def _get_email_body(self, payload: Dict[str, Any]) -> str:
