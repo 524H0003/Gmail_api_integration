@@ -172,7 +172,7 @@ class AbsentRequestRepo:
                     print(f"[PROCESS] No valid status/code found in email {email.message_id}. Body preview: {body[:200]}")
                     continue
 
-                status, security_code = match.group(1).upper(), match.group(2).upper()
+                status, security_code = match.group(1).lower(), match.group(2).upper()
                 print(f"[PROCESS] Parsed status={status}, security_code={security_code}")
 
                 if security_code != request.security_code:
