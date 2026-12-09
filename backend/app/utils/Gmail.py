@@ -60,6 +60,8 @@ class Gmail:
                 "thread_id": message.get("threadId"),
             }
         except HttpError as error:
+            print(error)
+
             return {"success": False, "error": str(error)}
 
     def _create_message(
