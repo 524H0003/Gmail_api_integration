@@ -164,3 +164,9 @@ python -m backend.app.main
 ```bash
 python -m "script.send&recieve" --help
 ```
+
+## Video hướng dẫn
+
+https://github.com/user-attachments/assets/7f32d711-c36a-4436-969b-ba5eb164c817
+
+
