@@ -10,7 +10,7 @@
 ### Lệnh cài nhanh cho Windows (Chạy bằng Powershell, với quyền quản trị viên)
 
 ```ps
-winget install ngrok.ngrok; winget install pnpm.pnpm; winget install Python.Python.3.12
+winget install ngrok.ngrok; winget install pnpm.pnpm; winget install Python.Python.3.12; winget install git.git
 ```
 
 Nhập Y để chấp nhận
