@@ -102,6 +102,8 @@ bash
 Kích hoạt [service](https://console.cloud.google.com/apis/api/cloudresourcemanager.googleapis.com) và chạy lệnh sau đây trên cloud shell
 
 ```bash
+gcloud services enable pubsub.googleapis.com --project={ID_project}
+
 terraform init
 terraform apply
 ```
